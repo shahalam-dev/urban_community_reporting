@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My reports</title>
+</head>
+<body>
+    <h1>Community Urban Reporting</h1>
+    <h2>My reports</h2>
+
+    <p><a href="{% url 'report_create' %}">+ Report a new issue</a></p>
+
+    {% if reports %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>Date</th>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>Status</th>
+            </tr>
+            {% for report in reports %}
+            <tr>
+                <td>{{ report.created_at|date:"d M Y, H:i" }}</td>
+                <td>{{ report.title }}</td>
+                <td>{{ report.get_category_display }}</td>
+                <td>{{ report.location }}</td>
+                <td><strong>{{ report.get_status_display }}</strong></td>
+            </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>You have not submitted any reports yet.</p>
+    {% endif %}
+</body>
+</html>
