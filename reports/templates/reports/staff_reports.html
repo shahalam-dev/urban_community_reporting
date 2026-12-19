@@ -1,63 +1,56 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Council staff: all reports</title>
-</head>
-<body>
-    <h1>Community Urban Reporting</h1>
-    <h2>Council staff: all reports</h2>
+{% extends "base.html" %}
 
-    <form method="post" action="{% url 'logout' %}">
-        {% csrf_token %}
-        <span>Logged in as <strong>{{ user.username }}</strong></span>
-        <button type="submit">Log out</button>
-    </form>
+{% block title %}Staff dashboard{% endblock %}
 
-    {% for message in messages %}
-        <p style="color: green;">{{ message }}</p>
-    {% endfor %}
+{% block content %}
+<div class="card">
+    <div class="page-head">
+        <h1>Council staff: all reports</h1>
+        <span class="muted">{{ reports|length }} report{{ reports|length|pluralize }}</span>
+    </div>
 
     {% if reports %}
-        <table border="1" cellpadding="6">
-            <tr>
-                <th>Date</th>
-                <th>Citizen</th>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Location</th>
-                <th>Map</th>
-                <th>Status</th>
-            </tr>
-            {% for report in reports %}
-            <tr>
-                <td>{{ report.created_at|date:"d M Y, H:i" }}</td>
-                <td>{{ report.reporter.username }}</td>
-                <td>{{ report.title }}</td>
-                <td>{{ report.get_category_display }}</td>
-                <td>{{ report.location }}</td>
-                <td>
-                    {% if report.latitude and report.longitude %}
-                        <a href="https://www.google.com/maps?q={{ report.latitude }},{{ report.longitude }}" target="_blank">Open map</a>
-                    {% endif %}
-                </td>
-                <td>
-                    <form method="post">
-                        {% csrf_token %}
-                        <select name="status">
-                            {% for value, label in status_choices %}
-                                <option value="{{ value }}" {% if value == report.status %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                        </select>
-                        <button type="submit" name="report_id" value="{{ report.id }}">Update</button>
-                    </form>
-                </td>
-            </tr>
-            {% endfor %}
-        </table>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Date</th>
+                    <th>Citizen</th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Update</th>
+                </tr>
+                {% for report in reports %}
+                <tr>
+                    <td>{{ report.created_at|date:"d M Y, H:i" }}</td>
+                    <td>{{ report.reporter.username }}</td>
+                    <td>{{ report.title }}</td>
+                    <td>{{ report.get_category_display }}</td>
+                    <td>
+                        {{ report.location }}
+                        {% if report.latitude and report.longitude %}
+                            <br><a href="https://www.google.com/maps?q={{ report.latitude }},{{ report.longitude }}" target="_blank">Open map</a>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge {{ report.status }}">{{ report.get_status_display }}</span></td>
+                    <td>
+                        <form method="post" class="row-form">
+                            {% csrf_token %}
+                            <select name="status">
+                                {% for value, label in status_choices %}
+                                    <option value="{{ value }}" {% if value == report.status %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn small" name="report_id" value="{{ report.id }}">Save</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
     {% else %}
-        <p>No reports yet.</p>
+        <p class="muted">No reports yet.</p>
     {% endif %}
-</body>
-</html>
+</div>
+{% endblock %}
