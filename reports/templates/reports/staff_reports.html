@@ -18,6 +18,7 @@
                     <th>Title</th>
                     <th>Category</th>
                     <th>Location</th>
+                    <th>Photo</th>
                     <th>Status</th>
                     <th>Update</th>
                 </tr>
@@ -31,6 +32,13 @@
                         {{ report.location }}
                         {% if report.latitude and report.longitude %}
                             <br><a href="https://www.google.com/maps?q={{ report.latitude }},{{ report.longitude }}" target="_blank">Open map</a>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if report.photo %}
+                            <a href="{{ report.photo.url }}" target="_blank">View photo</a>
+                        {% else %}
+                            <span class="muted">No photo</span>
                         {% endif %}
                     </td>
                     <td><span class="badge {{ report.status }}">{{ report.get_status_display }}</span></td>
