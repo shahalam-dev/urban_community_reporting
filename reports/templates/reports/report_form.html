@@ -7,6 +7,11 @@
 </head>
 <body>
     <h1>Report an Urban Issue</h1>
+        <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <span>Logged in as <strong>{{ user.username }}</strong></span>
+        <button type="submit">Log out</button>
+    </form>
     <p><a href="{% url 'my_reports' %}">My reports</a></p>
     {% for message in messages %}
         <p style="color: green;">{{ message }}</p>
