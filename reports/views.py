@@ -1,5 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.admin.views.decorators import staff_member_required
+from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect, render
 from .models import Report
 from .forms import ReportForm
@@ -37,3 +39,22 @@ def signup(request):
 def my_reports(request):
     reports = Report.objects.filter(reporter=request.user).order_by("-created_at")
     return render(request, "reports/my_reports.html", {"reports": reports})
+
+
+@staff_member_required
+def staff_reports(request):
+    status_choices = Report._meta.get_field("status").choices
+    if request.method == "POST":
+        report = get_object_or_404(Report, pk=request.POST.get("report_id"))
+        new_status = request.POST.get("status")
+        if new_status in dict(status_choices):
+            report.status = new_status
+            report.save()
+            messages.success(request, f'Status of "{report.title}" updated.')
+        return redirect("staff_reports")
+    reports = Report.objects.select_related("reporter").order_by("-created_at")
+    return render(
+        request,
+        "reports/staff_reports.html",
+        {"reports": reports, "status_choices": status_choices},
+    )

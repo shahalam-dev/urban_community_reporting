@@ -36,3 +36,8 @@ class ReportTests(TestCase):
         response = self.client.get(reverse("my_reports"))
         self.assertContains(response, "My bin report")
         self.assertNotContains(response, "Someone else report")
+
+    def test_staff_page_blocks_citizens(self):
+        self.client.login(username="citizen", password="TestPass123!")
+        response = self.client.get(reverse("staff_reports"))
+        self.assertEqual(response.status_code, 302)
