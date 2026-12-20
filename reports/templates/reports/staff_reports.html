@@ -8,7 +8,22 @@
         <h1>Council staff: all reports</h1>
         <span class="muted">{{ reports|length }} report{{ reports|length|pluralize }}</span>
     </div>
-
+    <form method="get" class="row-form" style="margin-bottom: 16px;">
+        <select name="status">
+            <option value="">All statuses</option>
+            {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if value == status_filter %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="category">
+            <option value="">All categories</option>
+            {% for value, label in category_choices %}
+                <option value="{{ value }}" {% if value == category_filter %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn small">Filter</button>
+        <a href="{% url 'staff_reports' %}" class="btn small secondary">Clear</a>
+    </form>
     {% if reports %}
         <div class="table-wrap">
             <table>

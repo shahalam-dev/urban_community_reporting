@@ -44,6 +44,7 @@ def my_reports(request):
 @staff_member_required
 def staff_reports(request):
     status_choices = Report._meta.get_field("status").choices
+    category_choices = Report._meta.get_field("category").choices
     if request.method == "POST":
         report = get_object_or_404(Report, pk=request.POST.get("report_id"))
         new_status = request.POST.get("status")
@@ -52,9 +53,23 @@ def staff_reports(request):
             report.save()
             messages.success(request, f'Status of "{report.title}" updated.')
         return redirect("staff_reports")
+
     reports = Report.objects.select_related("reporter").order_by("-created_at")
+    status_filter = request.GET.get("status", "")
+    category_filter = request.GET.get("category", "")
+    if status_filter:
+        reports = reports.filter(status=status_filter)
+    if category_filter:
+        reports = reports.filter(category=category_filter)
+
     return render(
         request,
         "reports/staff_reports.html",
-        {"reports": reports, "status_choices": status_choices},
+        {
+            "reports": reports,
+            "status_choices": status_choices,
+            "category_choices": category_choices,
+            "status_filter": status_filter,
+            "category_filter": category_filter,
+        },
     )
