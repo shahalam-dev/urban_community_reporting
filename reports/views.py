@@ -7,6 +7,7 @@ from .models import Report
 from .forms import ReportForm
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
+from django.http import JsonResponse
 
 @login_required
 def report_create(request):
@@ -90,3 +91,21 @@ def staff_map(request):
         for r in reports
     ]
     return render(request, "reports/staff_map.html", {"points": points})
+
+
+@staff_member_required
+def api_reports(request):
+    data = [
+        {
+            "id": r.id,
+            "title": r.title,
+            "category": r.category,
+            "status": r.status,
+            "location": r.location,
+            "latitude": float(r.latitude) if r.latitude is not None else None,
+            "longitude": float(r.longitude) if r.longitude is not None else None,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in Report.objects.order_by("-created_at")
+    ]
+    return JsonResponse({"count": len(data), "reports": data})

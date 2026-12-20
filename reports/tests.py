@@ -41,3 +41,16 @@ class ReportTests(TestCase):
         self.client.login(username="citizen", password="TestPass123!")
         response = self.client.get(reverse("staff_reports"))
         self.assertEqual(response.status_code, 302)
+
+    def test_api_blocks_citizens(self):
+        self.client.login(username="citizen", password="TestPass123!")
+        response = self.client.get(reverse("api_reports"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_api_returns_json_for_staff(self):
+        User.objects.create_user(username="staff", password="TestPass123!", is_staff=True)
+        self.make_report(self.citizen, "Full bin")
+        self.client.login(username="staff", password="TestPass123!")
+        response = self.client.get(reverse("api_reports"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
