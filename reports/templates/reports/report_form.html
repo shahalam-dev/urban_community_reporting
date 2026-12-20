@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Report an issue{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Report an urban issue</h1>
+    <p class="muted">Tell the council about unsafe spaces, waste or accessibility problems near you.</p>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+
+        <div class="actions">
+            <button type="button" class="btn secondary" onclick="
+                const s = document.getElementById('location-status');
+                s.textContent = 'Getting your location...';
+                navigator.geolocation.getCurrentPosition(
+                    function (p) {
+                        document.getElementById('id_latitude').value = p.coords.latitude.toFixed(6);
+                        document.getElementById('id_longitude').value = p.coords.longitude.toFixed(6);
+                        s.textContent = 'Location added.';
+                    },
+                    function () {
+                        s.textContent = 'Could not get your location. Please type it in.';
+                    }
+                );
+            ">Use my location</button>
+            <span id="location-status" class="muted"></span>
+        </div>
+
+        <button type="submit" class="btn">Submit report</button>
+    </form>
+</div>
+{% endblock %}

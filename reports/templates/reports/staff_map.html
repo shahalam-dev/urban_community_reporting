@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Reports map{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<div class="card">
+    <div class="page-head">
+        <h1>Reports map</h1>
+        <span class="muted">{{ points|length }} report{{ points|length|pluralize }} with GPS</span>
+    </div>
+    <p><a href="{% url 'staff_reports' %}" class="btn small secondary">Back to table</a></p>
+    <div id="map" style="height: 520px; border-radius: 12px;"></div>
+</div>
+
+{{ points|json_script:"points-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const points = JSON.parse(document.getElementById("points-data").textContent);
+    const map = L.map("map").setView([3.139, 101.6869], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        referrerPolicy: "strict-origin-when-cross-origin",
+        attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    const colors = { new: "#2563eb", in_progress: "#d97706", resolved: "#16a34a" };
+    const bounds = [];
+    points.forEach(function (p) {
+        const marker = L.circleMarker([p.lat, p.lng], {
+            radius: 10,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: colors[p.status] || "#6b7280",
+            fillOpacity: 0.9,
+        }).addTo(map);
+        const box = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = p.title;
+        box.appendChild(title);
+        box.appendChild(document.createElement("br"));
+        box.appendChild(document.createTextNode(p.category + " - " + p.status_label));
+        marker.bindPopup(box);
+        bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+    }
+</script>
+{% endblock %}
