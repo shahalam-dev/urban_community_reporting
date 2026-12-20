@@ -73,3 +73,20 @@ def staff_reports(request):
             "category_filter": category_filter,
         },
     )
+
+
+@staff_member_required
+def staff_map(request):
+    reports = Report.objects.exclude(latitude__isnull=True).exclude(longitude__isnull=True)
+    points = [
+        {
+            "title": r.title,
+            "lat": float(r.latitude),
+            "lng": float(r.longitude),
+            "status": r.status,
+            "status_label": r.get_status_display(),
+            "category": r.get_category_display(),
+        }
+        for r in reports
+    ]
+    return render(request, "reports/staff_map.html", {"points": points})

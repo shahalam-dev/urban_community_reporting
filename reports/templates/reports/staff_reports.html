@@ -24,6 +24,7 @@
         <button type="submit" class="btn small">Filter</button>
         <a href="{% url 'staff_reports' %}" class="btn small secondary">Clear</a>
     </form>
+        <p><a href="{% url 'staff_map' %}" class="btn small">Map view</a></p>
     {% if reports %}
         <div class="table-wrap">
             <table>
