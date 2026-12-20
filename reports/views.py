@@ -8,10 +8,48 @@ from .forms import ReportForm
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
 from django.http import JsonResponse
+from django.contrib.auth.views import LoginView
+from django.core.cache import cache
+from django.utils import timezone
+from datetime import timedelta
+
+LOGIN_LIMIT = 5          # wrong passwords for one username from one device
+LOGIN_IP_LIMIT = 20      # wrong passwords from one device (any username)
+LOCK_SECONDS = 15 * 60   # lock time: 15 minutes
+REPORT_LIMIT = 5         # reports per citizen per hour
+SIGNUP_LIMIT = 5         # new accounts per device per hour
+
+
+def client_ip(request):
+    # PythonAnywhere puts the real visitor IP in X-Real-IP
+    return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "")
+
+
+class SafeLoginView(LoginView):
+    def post(self, request, *args, **kwargs):
+        ip = client_ip(request)
+        username = request.POST.get("username", "").strip().lower()
+        user_key = f"login-fail:{ip}:{username}"
+        ip_key = f"login-fail-ip:{ip}"
+        if cache.get(user_key, 0) >= LOGIN_LIMIT or cache.get(ip_key, 0) >= LOGIN_IP_LIMIT:
+            messages.error(request, "Too many failed login attempts. Please try again in 15 minutes.")
+            return redirect("login")
+        response = super().post(request, *args, **kwargs)
+        if request.user.is_authenticated:
+            cache.delete(user_key)
+        else:
+            cache.set(user_key, cache.get(user_key, 0) + 1, LOCK_SECONDS)
+            cache.set(ip_key, cache.get(ip_key, 0) + 1, LOCK_SECONDS)
+        return response
 
 @login_required
 def report_create(request):
     if request.method == "POST":
+        one_hour_ago = timezone.now() - timedelta(hours=1)
+        recent = Report.objects.filter(reporter=request.user, created_at__gte=one_hour_ago).count()
+        if not request.user.is_staff and recent >= REPORT_LIMIT:
+            messages.error(request, "You have sent too many reports in the last hour. Please try again later.")
+            return redirect("report_create")
         form = ReportForm(request.POST, request.FILES)
         if form.is_valid():
             report = form.save(commit=False)
@@ -25,10 +63,15 @@ def report_create(request):
 
 
 def signup(request):
+    ip_key = f"signup:{client_ip(request)}"
     if request.method == "POST":
+        if cache.get(ip_key, 0) >= SIGNUP_LIMIT:
+            messages.error(request, "Too many new accounts from this network. Please try again later.")
+            return redirect("signup")
         form = UserCreationForm(request.POST)
         if form.is_valid():
             user = form.save()
+            cache.set(ip_key, cache.get(ip_key, 0) + 1, 60 * 60)
             login(request, user)
             return redirect("report_create")
     else:

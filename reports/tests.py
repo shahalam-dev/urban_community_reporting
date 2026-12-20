@@ -54,3 +54,17 @@ class ReportTests(TestCase):
         response = self.client.get(reverse("api_reports"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["count"], 1)
+
+
+    def test_login_locks_after_5_wrong_passwords(self):
+        for _ in range(5):
+            self.client.post(reverse("login"), {"username": "citizen", "password": "wrong"})
+        self.client.post(reverse("login"), {"username": "citizen", "password": "TestPass123!"})
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_citizen_report_limit_per_hour(self):
+        for i in range(5):
+            self.make_report(self.citizen, f"Report {i}")
+        self.client.login(username="citizen", password="TestPass123!")
+        self.client.post(reverse("report_create"), {"title": "Sixth", "description": "d", "category": "waste", "location": "x"})
+        self.assertEqual(Report.objects.filter(reporter=self.citizen).count(), 5)
