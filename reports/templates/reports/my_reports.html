@@ -14,6 +14,7 @@
             <table>
                 <tr>
                     <th>Date</th>
+                    <th>Photo</th>
                     <th>Title</th>
                     <th>Category</th>
                     <th>Location</th>
@@ -22,6 +23,16 @@
                 {% for report in reports %}
                 <tr>
                     <td>{{ report.created_at|date:"d M Y, H:i" }}</td>
+                    <td>
+                        {% if report.photo %}
+                            <a href="{{ report.photo.url }}" target="_blank">
+                                <img src="{{ report.photo.url }}" alt="Photo of {{ report.title }}"
+                                     style="width: 72px; height: 72px; object-fit: cover; border-radius: 10px; display: block;">
+                            </a>
+                        {% else %}
+                            <span class="muted">No photo</span>
+                        {% endif %}
+                    </td>
                     <td>{{ report.title }}</td>
                     <td>{{ report.get_category_display }}</td>
                     <td>{{ report.location }}</td>
