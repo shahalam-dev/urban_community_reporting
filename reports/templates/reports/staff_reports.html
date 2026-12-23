@@ -21,6 +21,10 @@
                 <option value="{{ value }}" {% if value == category_filter %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
+        <select name="sort">
+            <option value="">Most supported first</option>
+            <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+        </select>
         <button type="submit" class="btn small">Filter</button>
         <a href="{% url 'staff_reports' %}" class="btn small secondary">Clear</a>
     </form>
@@ -30,6 +34,7 @@
             <table>
                 <tr>
                     <th>Date</th>
+                    <th>Support</th>
                     <th>Citizen</th>
                     <th>Title</th>
                     <th>Category</th>
@@ -41,6 +46,12 @@
                 {% for report in reports %}
                 <tr>
                     <td>{{ report.created_at|date:"d M Y, H:i" }}</td>
+                    <td>
+                        {{ report.support_count }}
+                        {% if report.support_count >= priority_votes and report.status != "resolved" %}
+                            <br><span class="badge" style="background: #fee2e2; color: #991b1b;">High priority</span>
+                        {% endif %}
+                    </td>
                     <td>{{ report.reporter.username }}</td>
                     <td>{{ report.title }}</td>
                     <td>{{ report.get_category_display }}</td>

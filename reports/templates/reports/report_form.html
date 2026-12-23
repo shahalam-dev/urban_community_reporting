@@ -6,6 +6,10 @@
 <div class="card">
     <h1>Report an urban issue</h1>
     <p class="muted">Tell the council about unsafe spaces, waste or accessibility problems near you.</p>
+    <p>
+        Has someone already reported it? <a href="{% url 'community_reports' %}">Check community reports</a> and support it instead.
+        <span class="muted">Other residents can see your report and photo, but not your name.</span>
+    </p>
 
     <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
@@ -20,6 +24,7 @@
                         document.getElementById('id_latitude').value = p.coords.latitude.toFixed(6);
                         document.getElementById('id_longitude').value = p.coords.longitude.toFixed(6);
                         s.textContent = 'Location added.';
+                        checkNearby();
                     },
                     function () {
                         s.textContent = 'Could not get your location. Please type it in.';
@@ -29,7 +34,57 @@
             <span id="location-status" class="muted"></span>
         </div>
 
+        <div id="nearby" aria-live="polite" hidden style="background: #fef3c7; color: #92400e; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;">
+            <strong>Similar reports near you</strong>
+            <p style="margin: 4px 0;">Is it the same problem? Open the report and support it instead of sending a new one.</p>
+            <ul id="nearby-list" style="margin: 0; padding-left: 20px;"></ul>
+        </div>
+
         <button type="submit" class="btn">Submit report</button>
     </form>
 </div>
+
+<script>
+    const latInput = document.getElementById("id_latitude");
+    const lngInput = document.getElementById("id_longitude");
+    const categoryInput = document.getElementById("id_category");
+    const nearbyBox = document.getElementById("nearby");
+    const nearbyList = document.getElementById("nearby-list");
+    let lastCheck = 0;
+
+    async function checkNearby() {
+        const thisCheck = ++lastCheck;
+        let reports = [];
+        if (latInput.value && lngInput.value) {
+            const query = new URLSearchParams({
+                lat: latInput.value,
+                lng: lngInput.value,
+                category: categoryInput.value,
+            });
+            try {
+                const response = await fetch("{% url 'nearby_reports' %}?" + query);
+                reports = (await response.json()).reports;
+            } catch (error) {
+                reports = [];  // no internet: the form still works
+            }
+        }
+        if (thisCheck !== lastCheck) return;  // a newer check has started
+        nearbyList.replaceChildren();
+        reports.forEach(function (r) {
+            const link = document.createElement("a");
+            link.href = "{% url 'community_reports' %}#report-" + r.id;
+            link.target = "_blank";
+            link.textContent = r.title;
+            const item = document.createElement("li");
+            item.append(link, " (" + r.distance + " m away, supporters: " + r.support_count + ")");
+            nearbyList.append(item);
+        });
+        nearbyBox.hidden = reports.length === 0;
+    }
+
+    [latInput, lngInput, categoryInput].forEach(function (input) {
+        input.addEventListener("change", checkNearby);
+    });
+    checkNearby();
+</script>
 {% endblock %}

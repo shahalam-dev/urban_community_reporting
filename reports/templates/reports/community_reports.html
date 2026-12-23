@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Community reports{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="page-head">
+        <h1>Community reports</h1>
+        <a class="btn" href="{% url 'report_create' %}">+ Report a new issue</a>
+    </div>
+    <p class="muted">Is your problem already here? Support it instead of sending it again. More support means higher priority for the council.</p>
+
+    <form method="get" class="row-form" style="margin-bottom: 20px;">
+        <select name="category" aria-label="Category">
+            <option value="">All categories</option>
+            {% for value, label in category_choices %}
+                <option value="{{ value }}" {% if value == category_filter %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn small">Filter</button>
+    </form>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px;">
+        {% for report in reports %}
+        <div id="report-{{ report.id }}" style="border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+            {% if report.photo %}
+                <a href="{{ report.photo.url }}" target="_blank">
+                    <img src="{{ report.photo.url }}" alt="Photo of {{ report.title }}" loading="lazy"
+                         style="width: 100%; height: 170px; object-fit: cover; display: block;">
+                </a>
+            {% endif %}
+            <div style="padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                <div>
+                    <span class="badge {{ report.status }}">{{ report.get_status_display }}</span>
+                    {% if report.support_count >= priority_votes %}
+                        <span class="badge" style="background: #fee2e2; color: #991b1b;">High priority</span>
+                    {% endif %}
+                </div>
+                <strong>{{ report.title }}</strong>
+                <span>{{ report.description|truncatewords:25 }}</span>
+                <span class="muted">{{ report.get_category_display }} &middot; {{ report.created_at|date:"d M Y" }}</span>
+                <span class="muted">
+                    {{ report.location }}
+                    {% if report.latitude and report.longitude %}
+                        &middot; <a href="https://www.google.com/maps?q={{ report.latitude }},{{ report.longitude }}" target="_blank">Open map</a>
+                    {% endif %}
+                </span>
+                <div class="actions" style="margin: auto 0 0; padding-top: 8px;">
+                    {% if report.reporter_id == user.id %}
+                        <span class="muted">Your report</span>
+                    {% elif not user.is_staff %}
+                        <form method="post" action="{% url 'report_support' report.id %}?{{ request.GET.urlencode }}">
+                            {% csrf_token %}
+                            {% if report.id in supported_ids %}
+                                <button type="submit" class="btn small">&#128077; Supported (undo)</button>
+                            {% else %}
+                                <button type="submit" class="btn small secondary">&#128077; Support</button>
+                            {% endif %}
+                        </form>
+                    {% endif %}
+                    <span>{{ report.support_count }} supporter{{ report.support_count|pluralize }}</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p class="muted">No open reports here.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

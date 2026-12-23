@@ -12,12 +12,18 @@ from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.utils import timezone
 from datetime import timedelta
+from math import cos, hypot, radians
+from django.db.models import Count, Q
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 LOGIN_LIMIT = 5          # wrong passwords for one username from one device
 LOGIN_IP_LIMIT = 20      # wrong passwords from one device (any username)
 LOCK_SECONDS = 15 * 60   # lock time: 15 minutes
 REPORT_LIMIT = 5         # reports per citizen per hour
 SIGNUP_LIMIT = 5         # new accounts per device per hour
+PRIORITY_VOTES = 3       # supporters needed for the "High priority" badge
+NEARBY_METERS = 200      # distance for "similar reports near you"
 
 
 def client_ip(request):
@@ -85,6 +91,70 @@ def my_reports(request):
     return render(request, "reports/my_reports.html", {"reports": reports})
 
 
+@login_required
+def community_reports(request):
+    category_choices = Report._meta.get_field("category").choices
+    category_filter = request.GET.get("category", "")
+    reports = Report.objects.exclude(status="resolved").annotate(support_count=Count("supporters"))
+    if category_filter:
+        reports = reports.filter(category=category_filter)
+    return render(
+        request,
+        "reports/community_reports.html",
+        {
+            "reports": reports.order_by("-support_count", "-created_at"),
+            "supported_ids": set(request.user.supported_reports.values_list("id", flat=True)),
+            "category_choices": category_choices,
+            "category_filter": category_filter,
+            "priority_votes": PRIORITY_VOTES,
+        },
+    )
+
+
+@login_required
+@require_POST
+def report_support(request, report_id):
+    report = get_object_or_404(Report.objects.exclude(status="resolved"), pk=report_id)
+    if request.user.is_staff:
+        messages.error(request, "Only citizens can support reports.")
+    elif report.reporter == request.user:
+        messages.error(request, "You cannot support your own report.")
+    elif report.supporters.filter(pk=request.user.pk).exists():
+        report.supporters.remove(request.user)
+    else:
+        report.supporters.add(request.user)
+    # go back to the same filter and the same card
+    return redirect(f"{reverse('community_reports')}?{request.GET.urlencode()}#report-{report.id}")
+
+
+@login_required
+def nearby_reports(request):
+    # open reports close to the given GPS point, nearest first (no reporter name)
+    try:
+        lat = float(request.GET.get("lat", ""))
+        lng = float(request.GET.get("lng", ""))
+    except ValueError:
+        return JsonResponse({"reports": []})
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return JsonResponse({"reports": []})
+
+    reports = Report.objects.exclude(status="resolved").exclude(latitude=None).exclude(longitude=None)
+    category = request.GET.get("category", "")
+    if category:
+        reports = reports.filter(category=category)
+
+    found = []
+    for r in reports.annotate(support_count=Count("supporters")):
+        # one degree is about 111,320 metres
+        north = (float(r.latitude) - lat) * 111320
+        east = (float(r.longitude) - lng) * 111320 * cos(radians(lat))
+        distance = round(hypot(north, east))
+        if distance <= NEARBY_METERS:
+            found.append({"id": r.id, "title": r.title, "distance": distance, "support_count": r.support_count})
+    found.sort(key=lambda item: item["distance"])
+    return JsonResponse({"reports": found[:5]})
+
+
 @staff_member_required
 def staff_reports(request):
     status_choices = Report._meta.get_field("status").choices
@@ -98,7 +168,14 @@ def staff_reports(request):
             messages.success(request, f'Status of "{report.title}" updated.')
         return redirect("staff_reports")
 
-    reports = Report.objects.select_related("reporter").order_by("-created_at")
+    reports = Report.objects.select_related("reporter").annotate(
+        support_count=Count("supporters"), is_resolved=Q(status="resolved")
+    )
+    sort = request.GET.get("sort", "")
+    if sort == "newest":
+        reports = reports.order_by("-created_at")
+    else:
+        reports = reports.order_by("is_resolved", "-support_count", "-created_at")
     status_filter = request.GET.get("status", "")
     category_filter = request.GET.get("category", "")
     if status_filter:
@@ -115,6 +192,8 @@ def staff_reports(request):
             "category_choices": category_choices,
             "status_filter": status_filter,
             "category_filter": category_filter,
+            "sort": sort,
+            "priority_votes": PRIORITY_VOTES,
         },
     )
 
@@ -144,11 +223,12 @@ def api_reports(request):
             "title": r.title,
             "category": r.category,
             "status": r.status,
+            "support_count": r.support_count,
             "location": r.location,
             "latitude": float(r.latitude) if r.latitude is not None else None,
             "longitude": float(r.longitude) if r.longitude is not None else None,
             "created_at": r.created_at.isoformat(),
         }
-        for r in Report.objects.order_by("-created_at")
+        for r in Report.objects.annotate(support_count=Count("supporters")).order_by("-created_at")
     ]
     return JsonResponse({"count": len(data), "reports": data})

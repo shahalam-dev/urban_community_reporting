@@ -68,3 +68,54 @@ class ReportTests(TestCase):
         self.client.login(username="citizen", password="TestPass123!")
         self.client.post(reverse("report_create"), {"title": "Sixth", "description": "d", "category": "waste", "location": "x"})
         self.assertEqual(Report.objects.filter(reporter=self.citizen).count(), 5)
+
+    def test_citizen_can_support_and_undo(self):
+        report = self.make_report(self.other, "Full bin")
+        self.client.login(username="citizen", password="TestPass123!")
+        url = reverse("report_support", args=[report.id])
+        self.client.post(url)
+        self.assertEqual(report.supporters.count(), 1)
+        self.client.post(url)
+        self.assertEqual(report.supporters.count(), 0)
+
+    def test_citizen_cannot_support_own_report(self):
+        report = self.make_report(self.citizen, "My bin")
+        self.client.login(username="citizen", password="TestPass123!")
+        self.client.post(reverse("report_support", args=[report.id]))
+        self.assertEqual(report.supporters.count(), 0)
+
+    def test_community_page_hides_reporter_name(self):
+        secret = User.objects.create_user(username="hidden_name", password="TestPass123!")
+        self.make_report(secret, "Full bin")
+        self.client.login(username="citizen", password="TestPass123!")
+        response = self.client.get(reverse("community_reports"))
+        self.assertContains(response, "Full bin")
+        self.assertNotContains(response, "hidden_name")
+
+    def test_staff_sees_most_supported_first(self):
+        User.objects.create_user(username="staff", password="TestPass123!", is_staff=True)
+        popular = self.make_report(self.other, "Popular report")
+        self.make_report(self.other, "Newer report")
+        popular.supporters.add(self.citizen)
+        self.client.login(username="staff", password="TestPass123!")
+        response = self.client.get(reverse("staff_reports"))
+        self.assertEqual(response.context["reports"][0], popular)
+
+    def test_nearby_shows_only_close_open_reports(self):
+        self.make_report(self.other, "Close bin")
+        far = self.make_report(self.other, "Far bin")
+        far.latitude = 3.2
+        far.save()
+        done = self.make_report(self.other, "Fixed bin")
+        done.status = "resolved"
+        done.save()
+        self.client.login(username="citizen", password="TestPass123!")
+        response = self.client.get(
+            reverse("nearby_reports"), {"lat": "3.139500", "lng": "101.686855", "category": "waste"}
+        )
+        self.assertEqual([r["title"] for r in response.json()["reports"]], ["Close bin"])
+
+    def test_nearby_ignores_bad_location(self):
+        self.client.login(username="citizen", password="TestPass123!")
+        response = self.client.get(reverse("nearby_reports"), {"lat": "nan", "lng": "abc"})
+        self.assertEqual(response.json()["reports"], [])

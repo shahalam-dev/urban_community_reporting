@@ -23,6 +23,6 @@ class Report(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
     reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
-
+    supporters = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="supported_reports", blank=True)
     def __str__(self):
         return str(self.title)
